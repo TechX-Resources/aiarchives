@@ -1,20 +1,28 @@
-name: Deploy AI Archives to EC2
+# .github/workflows/deploy.yml
+name: Deploy to EC2
 
 on:
   push:
-    branches: [main]
+    branches:
+      - xinrui/deepseekmodel
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
-      SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      SSH_KEY: ${{ secrets.EC2_KEY_BASE64 }}
       HOST: ${{ secrets.SERVER_HOST }}
       USER: ${{ secrets.SERVER_USER }}
 
     steps:
-      - uses: actions/checkout@v3
+      - name: Checkout code
+        uses: actions/checkout@v3
 
+      - name: Decode and save EC2 SSH key
+        run: |
+          echo "$SSH_KEY" | base64 -d > deploy_key
+          chmod 600 deploy_key
+      
       - name: Build
         run: |
           npm ci
@@ -22,8 +30,6 @@ jobs:
 
       - name: Sync build to EC2
         run: |
-          echo "$SSH_KEY" > deploy_key
-          chmod 600 deploy_key
           rsync -avz --delete \
             --exclude 'node_modules' --exclude '.git' --exclude '.env' \
             -e "ssh -i deploy_key -o StrictHostKeyChecking=no" \
